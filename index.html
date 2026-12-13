@@ -12,42 +12,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="apple-mobile-web-app-title" content="Material Pro"/>
-<!-- Manifest inline via JS (single-file PWA) -->
-<link rel="manifest" id="pwa-manifest-link"/>
+<!-- PWA: manifest.webmanifest + sw.js -->
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" href="icon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
 <title>Material Pro V5</title>
 <script>
-// ── PWA: só ativa fora de iframe (não quebra o artefato) ──
+// PWA: registra o service worker (fora do artefato/iframe)
 (function(){
-  const inIframe=()=>{try{return window.self!==window.top;}catch(e){return true;}};
-  if(inIframe()) return; // dentro do artefato Claude — pula tudo
-
-// Manifest inline
-const manifest={
-name:‘Material Pro V5’,short_name:‘Mat Pro’,
-description:‘Precificação profissional de materiais de construção’,
-start_url:’./’,display:‘standalone’,
-orientation:‘portrait-primary’,
-background_color:’#0f172a’,theme_color:’#0f172a’,
-icons:[{
-src:“data:image/svg+xml,%3Csvg xmlns=‘http://www.w3.org/2000/svg’ viewBox=‘0 0 192 192’%3E%3Crect width=‘192’ height=‘192’ rx=‘32’ fill=’%230f172a’/%3E%3Ctext x=‘24’ y=‘140’ font-size=‘120’%3E📦%3C/text%3E%3C/svg%3E”,
-sizes:‘192x192’,type:‘image/svg+xml’,purpose:‘any maskable’
-}]
-};
-try{
-const blob=new Blob([JSON.stringify(manifest)],{type:‘application/json’});
-document.getElementById(‘pwa-manifest-link’).href=URL.createObjectURL(blob);
-}catch(e){}
-
-// Service Worker — cache-first, offline total
-if(‘serviceWorker’ in navigator){
-const sw=` const V='mpv5-1'; self.addEventListener('install',e=>{self.skipWaiting();}); self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))));self.clients.claim();}); self.addEventListener('fetch',e=>{ if(e.request.method!=='GET')return; e.respondWith(caches.open(V).then(cache=>cache.match(e.request).then(r=>{ if(r)return r; return fetch(e.request).then(res=>{cache.put(e.request,res.clone());return res;}).catch(()=>cache.match('/')); }))); });`;
-try{
-const b=new Blob([sw],{type:‘text/javascript’});
-navigator.serviceWorker.register(URL.createObjectURL(b),{scope:’./’})
-.then(()=>console.log(‘SW ok’))
-.catch(()=>{});
-}catch(e){}
-}
+  try{ if(window.self!==window.top) return; }catch(e){ return; }
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
 })();
 </script>
 
@@ -477,7 +453,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
       <select id="sel-prod" class="fs" aria-label="Selecionar produto"><option value="">— Selecione o material —</option></select>
     </div>
 
-```
 <!-- Info produto selecionado -->
 <div id="pinfo" class="pinfo" style="margin-bottom:4px;display:none">
   <div id="pinfo-nome" class="pinfo-nome"></div>
@@ -530,7 +505,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
   <div id="box-preco"><div id="pa-min"></div><div id="pa-viavel"></div><div id="pa-ideal"></div><div id="pa-lucro"></div></div>
   <div id="box-vol"><div id="vol-u-max"></div><div id="vol-u-med"></div><div id="vol-u-big"></div><div id="vol-t-max"></div><div id="vol-t-med"></div><div id="vol-t-big"></div><div id="vol-row-max"></div><div id="vol-row-med"></div><div id="vol-row-big"></div><div id="vol-nota"></div></div>
 </div>
-```
 
   </div>
 
@@ -583,7 +557,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
       <div class="rbody" id="rbody"></div>
       <div class="rtotal"><span>TOTAL GERAL</span><span id="r-total">R$ 0,00</span></div>
 
-```
   <!-- Painel de Desconto — regras por tabela -->
   <div class="desc-panel" id="desc-panel-box">
     <div class="desc-head" style="display:flex;justify-content:space-between;align-items:center">
@@ -624,7 +597,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
   </div>
   <div class="int-det" id="interno-det-list"></div>
 </div>
-```
 
   </div>
 
@@ -676,7 +648,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
       <div id="form-preco-rows"></div>
     </div>
 
-```
 <!-- Margem individual -->
 <div class="prod-mg-box">
   <div class="prod-mg-toggle-row">
@@ -713,7 +684,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
   <button class="btn btn-p" id="btn-salvar">SALVAR</button>
   <button class="btn btn-g" id="btn-cancelar" style="display:none">CANCELAR</button>
 </div>
-```
 
   </div>
   <div class="card">
@@ -795,7 +765,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
     <div class="clabel amber">💸 Despesas Cadastradas</div>
     <div id="lista-desp"><div class="empty" style="padding:14px 0">Nenhuma despesa cadastrada.</div></div>
 
-```
 <div style="border-top:1px solid var(--border);padding-top:13px;margin-top:6px">
   <div class="clabel" style="margin-bottom:10px">➕ Nova Despesa</div>
   <div class="fr">
@@ -821,7 +790,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
   </div>
   <button class="btn btn-amber full" id="btn-add-desp">+ ADICIONAR DESPESA</button>
 </div>
-```
 
   </div>
 
@@ -843,7 +811,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
       <strong style="color:#4ade80">Ex: custo R$17,37 + 15% = R$19,98</strong> para revenda (lucro R$2,61 ✓)
     </div>
 
-```
 <div class="cfg-model-row">
   <div class="cfg-model-left">
     <div class="cfg-model-name">📦 Revenda</div>
@@ -903,7 +870,6 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
 
 <button class="btn btn-p full" id="btn-cfg" style="margin-top:12px">SALVAR CONFIGURAÇÕES</button>
 <div id="cfg-fb" style="margin-top:8px;font-size:13px;color:#4ade80;font-weight:700;min-height:18px"></div>
-```
 
   </div>
 
@@ -1299,7 +1265,6 @@ function showTab(tab){
   if(tab==='cfg'){loadCfgForm();renderSim();renderHistorico();const _su=$('sheets-url-inp');if(_su)_su.value=getSheetsUrl();}
   if(tab==='prod'){syncProdSelects();renderLista();const _su=$('sheets-url-inp');if(_su&&!_su.value)_su.value=getSheetsUrl();}
   if(tab==='cats'){renderCats();renderUnidades();}
-  if(tab==='import')
   if(tab==='desp'){renderDespesas();renderDespAlertas();renderDespResumo();}
   if(tab==='orc')renderPInfo();
 }
@@ -1515,7 +1480,7 @@ function renderUnidades(){
   db.unds.forEach((u,i)=>{
     const d=document.createElement('div');d.className='gest-row';d.id='und-row-'+i;
     d.innerHTML=`
-      <span class="gest-row-name">${u}</span>
+      <span class="gest-row-name">${esc(u)}</span>
       <div style="display:flex;gap:4px">
         <button class="bsm be" onclick="editUnidade(${i})">✏️</button>
         <button class="bsm bd" id="und-del-${i}" onclick="delUnidade(${i},this)">✕</button>
@@ -1524,7 +1489,7 @@ function renderUnidades(){
     el.appendChild(d);
     // Inline edit row
     const ed=document.createElement('div');ed.className='inline-edit';ed.id='und-edit-'+i;
-    ed.innerHTML=`<input type="text" class="fi" id="und-edit-inp-${i}" value="${u}" autocorrect="off"/><button class="btn btn-p" onclick="saveUnidade(${i})">OK</button><button class="btn btn-g" onclick="cancelUnidade(${i})">✕</button>`;
+    ed.innerHTML=`<input type="text" class="fi" id="und-edit-inp-${i}" value="${esc(u)}" autocorrect="off"/><button class="btn btn-p" onclick="saveUnidade(${i})">OK</button><button class="btn btn-g" onclick="cancelUnidade(${i})">✕</button>`;
     el.appendChild(ed);
   });
   if(!db.unds.length) el.innerHTML='<div style="font-size:12px;color:var(--muted);padding:8px 0">Nenhuma unidade cadastrada.</div>';
@@ -1566,19 +1531,19 @@ function buildCatEl(cat){
   const und=cat.unidade||'kg',mg=cat.mg,marcas=cat.marcas||[];
 
   // Unidade select com opções dinâmicas
-  const undOpts=db.unds.map(u=>`<option value="${u}"${u===und?' selected':''}>${u}</option>`).join('');
+  const undOpts=db.unds.map(u=>`<option value="${esc(u)}"${u===und?' selected':''}>${esc(u)}</option>`).join('');
 
   // Modelos rows
   const modItems=(cat.modelos||[]).map(m=>`
     <div class="gest-row" id="mod-item-${m.id}">
-      <span class="gest-row-name">${m.nome}</span>
+      <span class="gest-row-name">${esc(m.nome)}</span>
       <div style="display:flex;gap:4px">
         <button class="bsm be" onclick="editModelo(${cat.id},${m.id})" aria-label="Editar modelo">✏️</button>
         <button class="bsm bd" id="mod-del-${m.id}" onclick="delModelo(${cat.id},${m.id},this)" aria-label="Excluir modelo">✕</button>
       </div>
     </div>
     <div class="inline-edit" id="mod-edit-${m.id}">
-      <input type="text" class="fi" id="mod-edit-inp-${m.id}" value="${m.nome}" autocorrect="off"/>
+      <input type="text" class="fi" id="mod-edit-inp-${m.id}" value="${esc(m.nome)}" autocorrect="off"/>
       <button class="btn btn-p" onclick="saveModelo(${cat.id},${m.id})">OK</button>
       <button class="btn btn-g" onclick="cancelModelo(${m.id})">✕</button>
     </div>`).join('');
@@ -1586,15 +1551,15 @@ function buildCatEl(cat){
   // Marcas rows
   const marcaItems=marcas.map((ma,i)=>`
     <div class="gest-row" id="catma-item-${cat.id}-${i}">
-      <span class="gest-row-name">${ma}</span>
-      <button class="bsm bd" id="catma-del-${cat.id}-${i}" onclick="delMarca(${cat.id},'${ma.replace(/'/g,"\\'")}',this)">✕</button>
+      <span class="gest-row-name">${esc(ma)}</span>
+      <button class="bsm bd" id="catma-del-${cat.id}-${i}" onclick="delMarca(${cat.id},${i},this)">✕</button>
     </div>`).join('');
 
   d.innerHTML=`
     <div class="gest-header">
       <span class="gest-arrow">▶</span>
       <div style="flex:1;min-width:0">
-        <span class="gest-title">${cat.nome}</span>
+        <span class="gest-title">${esc(cat.nome)}</span>
         <span class="gest-sub"> · <span class="und-badge">${und}</span> · ${marcas.length} marca(s) · ${(cat.modelos||[]).length} modelo(s)${mg?' · 🎯':''}</span>
       </div>
       <div style="display:flex;gap:4px">
@@ -1603,7 +1568,7 @@ function buildCatEl(cat){
       </div>
     </div>
     <div class="inline-edit" id="cat-edit-${cat.id}" style="padding:9px 12px 4px">
-      <input type="text" class="fi" id="cat-edit-inp-${cat.id}" value="${cat.nome}" autocorrect="off"/>
+      <input type="text" class="fi" id="cat-edit-inp-${cat.id}" value="${esc(cat.nome)}" autocorrect="off"/>
       <button class="btn btn-p" onclick="saveCat(${cat.id})">OK</button>
       <button class="btn btn-g" onclick="cancelCat(${cat.id})">✕</button>
     </div>
@@ -1666,7 +1631,7 @@ function delMarca(catId,ma,btn){
     setTimeout(()=>{btn.classList.remove('conf');btn.textContent='✕';},3000);return;
   }
   const cat=db.cats.find(c=>c.id===catId);if(!cat)return;
-  cat.marcas=cat.marcas.filter(m=>m!==ma);
+  if(typeof ma==='number')cat.marcas.splice(ma,1);else cat.marcas=cat.marcas.filter(m=>m!==ma);
   save();renderCats();syncProdSelects();
   setTimeout(()=>{const it=$('cat-item-'+catId);if(it)it.classList.add('open');},50);
   toast('🗑️ Marca removida');
@@ -2390,7 +2355,8 @@ function renderCarrinho(){
 
   if(!carrinho.length){
     el.innerHTML='<div class="empty" style="padding:16px 0">Nenhum item ainda. Selecione um produto acima.</div>';
-    if(rbox)rbox.style.display='none';return;
+    resetDesconto();
+    if(rbox)rbox.style.display='none';if(interno)interno.style.display='none';return;
   }
   el.innerHTML='';
 
@@ -2445,7 +2411,7 @@ function renderCarrinho(){
   const rbody=$('rbody');rbody.innerHTML='';
   linhasRes.forEach(l=>{
     const row=document.createElement('div');row.className='rrow';
-    row.innerHTML=`<span>${l.label}${l.qty?` ×${l.qty}`:''}</span><span class="rval">${R$(l.sub)}</span>`;
+    row.innerHTML=`<span>${esc(l.label)}${l.qty?` ×${l.qty}`:''}</span><span class="rval">${R$(l.sub)}</span>`;
     rbody.appendChild(row);
   });
   $('r-total').textContent=R$(totalGeral);
@@ -2813,10 +2779,17 @@ function parseCSV(txt){
   const lines=txt.trim().split(/\r?\n/);
   if(lines.length<2)return[];
   const sep=lines[0].includes(';')?';':',';
-  const heads=lines[0].split(sep).map(h=>h.trim().replace(/['"]/g,'').toLowerCase());
+  // divide respeitando campos entre aspas ("19,59")
+  const split=l=>{const out=[];let cur='',q=false;
+    for(let k=0;k<l.length;k++){const ch=l[k];
+      if(ch==='"'){if(q&&l[k+1]==='"'){cur+='"';k++;}else q=!q;}
+      else if(ch===sep&&!q){out.push(cur);cur='';}
+      else cur+=ch;}
+    out.push(cur);return out.map(v=>v.trim());};
+  const heads=split(lines[0]).map(h=>h.replace(/['"]/g,'').toLowerCase());
   const rows=[];
   for(let i=1;i<lines.length;i++){
-    const vals=lines[i].split(sep).map(v=>v.trim().replace(/^['"]|['"]$/g,''));
+    const vals=split(lines[i]);
     if(vals.every(v=>!v))continue; // linha vazia
     const obj={};
     heads.forEach((h,j)=>obj[h]=vals[j]||'');
@@ -2825,15 +2798,21 @@ function parseCSV(txt){
   return rows;
 }
 
+// "R$ 1.234,56" → 1234.56 · "19,59" → 19.59 · "19.59" → 19.59
+function numBR(v){
+  let t=String(v||'').replace(/[^\d.,-]/g,'');
+  if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');
+  return parseFloat(t)||0;
+}
 function mapCsvToProd(row,existentes){
   // Mapear colunas flexíveis (aceita pt-BR e en)
   const get=(...keys)=>{for(const k of keys){const v=row[k]||row[k.toLowerCase()];if(v)return v;}return '';};
   const marca=get('marca','brand','fabricante')||'Outro';
-  const cat=get('categoria','category','cat','tipo')||'';
-  const modelo=get('modelo','model','tipo')||'Padrão';
+  const cat=get('categoria','category','cat')||'';
+  const modelo=get('modelo','model')||'Padrão';
   const obs=get('descrição','descricao','description','desc','obs')||'';
-  const custo=parseFloat((get('custo','cost','preco','preço','valor')||'0').replace(',','.'))||0;
-  const frete=parseFloat((get('frete','freight','entrega')||'0').replace(',','.'))||0;
+  const custo=numBR(get('custo','cost','preco','preço','valor'));
+  const frete=numBR(get('frete','freight','entrega'));
   // Verificar se produto já existe (por marca+cat+modelo)
   const existente=existentes.find(p=>
     p.marca===marca&&p.cat===cat&&p.modelo===modelo
@@ -3012,7 +2991,7 @@ function salvarAppComDados(){
 
   // Bloco de dados a embutir
   const dadosStr=JSON.stringify({
-    prod:db.prod,cfg:db.cfg,cats:db.cats,unds:db.unds,desp:db.desp
+    stamp:Date.now(),prod:db.prod,cfg:db.cfg,cats:db.cats,unds:db.unds,desp:db.desp
   });
   const dataBlock='<scr'+'ipt id="embedded-data">window.__EMBEDDED__='+dadosStr+';</'+'script>';
 
@@ -3078,9 +3057,10 @@ function salvarAppComDados(){
 // INIT
 // ══════════════════════════════════════════════════
 // Sobrescrever defaults com dados embutidos (Opção 2)
-if(window.__EMBEDDED__){
+if(window.__EMBEDDED__&&_lsGet('mpv5_emb_stamp')!==String(window.__EMBEDDED__.stamp||'')){
   const em=window.__EMBEDDED__;
   try{
+    _lsSet('mpv5_emb_stamp',String(em.stamp||''));
     _lsSet(K_PROD,JSON.stringify(em.prod));
     _lsSet(K_CFG,JSON.stringify(em.cfg));
     _lsSet(K_CATS,JSON.stringify(em.cats));
