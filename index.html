@@ -542,6 +542,15 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
     </div>
   </div>
 
+  <!-- Cliente -->
+
+  <div class="card">
+    <div class="fg" style="margin:0">
+      <label class="fl" for="inp-cliente">Cliente</label>
+      <input type="text" id="inp-cliente" class="fi" placeholder="Nome do cliente (opcional)" autocomplete="off"/>
+    </div>
+  </div>
+
   <!-- Carrinho -->
 
   <div class="card">
@@ -745,7 +754,7 @@ textarea.fi{resize:vertical;min-height:90px;font-size:13px;font-weight:500;line-
       <div class="desp-total-label">Faturamento estimado/mês</div>
       <div style="display:flex;align-items:center;gap:5px;margin-top:4px;justify-content:flex-end">
         <span style="font-size:11px;color:rgba(255,255,255,.5)">R$</span>
-        <input type="number" id="desp-fat" class="fi" style="width:100px;padding:7px 9px;font-size:14px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff" placeholder="5000" inputmode="decimal" oninput="renderDespResumo()"/>
+        <input type="number" id="desp-fat" class="fi" style="width:100px;padding:7px 9px;font-size:14px;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff" placeholder="5000" inputmode="decimal" oninput="db.cfg.fat=parseFloat(this.value)||0;save();renderDespResumo()"/>
       </div>
       <div style="font-size:10px;color:rgba(255,255,255,.4);margin-top:4px">quanto vende por mês</div>
     </div>
@@ -1138,14 +1147,29 @@ function atualizarCustoTotalPreview(){
   if(f>0){box.style.display='block';val.textContent=R$(c+f)+' (produto '+R$(c)+' + frete '+R$(f)+')';}
   else{box.style.display='none';}
 }
+// % das despesas do mês sobre o faturamento estimado (0 se não informado)
+function despPctAtual(){
+  const fat=parseFloat(db.cfg.fat)||0;
+  if(fat<=0)return 0;
+  let t=0;db.desp.forEach(d=>t+=d.valor||0);
+  return t/fat*100;
+}
+// Mínimo para não pagar para vender: cobre custo + imposto (o imposto incide sobre o preço)
 function precoMinimo(custo){
-  return Math.ceil(custo*(1+(db.cfg.imp||6)/100)*100)/100;
+  const imp=(db.cfg.imp??6)/100;
+  return Math.ceil(custo/(1-Math.min(imp,0.9))*100)/100;
+}
+// Mínimo que também cobre a parte das despesas do mês
+function precoMinimoDesp(custo){
+  const tx=((db.cfg.imp??6)+despPctAtual())/100;
+  return Math.ceil(custo/(1-Math.min(tx,0.9))*100)/100;
 }
 function precoViavel(custo){
   return applyMarkup(custo,Math.max((db.cfg.imp||6)+5, db.cfg.rev||15));
 }
+// Lucro líquido: tira o custo, o imposto e a parte das despesas do mês
 function lucroLiquidoUn(custo,preco){
-  return preco - custo - (preco*(db.cfg.imp||6)/100);
+  return preco - custo - (preco*((db.cfg.imp??6)+despPctAtual())/100);
 }
 
 function getMg(p){
@@ -1265,7 +1289,7 @@ function showTab(tab){
   if(tab==='cfg'){loadCfgForm();renderSim();renderHistorico();const _su=$('sheets-url-inp');if(_su)_su.value=getSheetsUrl();}
   if(tab==='prod'){syncProdSelects();renderLista();const _su=$('sheets-url-inp');if(_su&&!_su.value)_su.value=getSheetsUrl();}
   if(tab==='cats'){renderCats();renderUnidades();}
-  if(tab==='desp'){renderDespesas();renderDespAlertas();renderDespResumo();}
+  if(tab==='desp'){const _df=$('desp-fat');if(_df)_df.value=db.cfg.fat||'';renderDespesas();renderDespAlertas();renderDespResumo();}
   if(tab==='orc')renderPInfo();
 }
 function openDrawer(){
@@ -1336,7 +1360,7 @@ function calcDespTotal(){
   let t=0;db.desp.forEach(d=>t+=d.valor||0);return t;
 }
 function calcDespPct(){
-  const fat=parseFloat(($('desp-fat')||{value:'0'}).value)||0;
+  const fat=parseFloat(db.cfg.fat)||0;
   const totalRs=calcDespTotal();
   return{totalRs,pct:fat>0?(totalRs/fat*100):0,fat};
 }
@@ -2083,6 +2107,7 @@ function renderAlerta(){
   const mg=getMg(p),pct=pctTipo(mg,tipo);
   const unit=applyMarkup(custoTotal(p),pct);
   const pMin=precoMinimo(custoTotal(p));
+  const pMinDesp=precoMinimoDesp(custoTotal(p));
   const lucroLiq=lucroLiquidoUn(custoTotal(p),unit);
   const lucroLiqPct=lucroLiq/custoTotal(p)*100;
 
@@ -2099,10 +2124,13 @@ function renderAlerta(){
     btnAdd.classList.add('bloqueado');btnAdd.textContent='🔒 BLOQUEADO — Preço abaixo do custo';
   }else if(unit<pMin){
     alertEl.className='alerta danger on';const _aic2=$('alerta-ic');if(_aic2)_aic2.textContent='🔴';
-    $('alerta-txt').innerHTML=`<strong>Prejuízo operacional!</strong> ${R$(unit)} não cobre desp+imp. Mínimo: <strong>${R$(pMin)}</strong>.`;
+    $('alerta-txt').innerHTML=`<strong>Prejuízo!</strong> ${R$(unit)} não cobre custo + imposto. Mínimo: <strong>${R$(pMin)}</strong>.`;
     travaEl.classList.add('on');
-    $('trava-txt').innerHTML=`🔒 Adição bloqueada — preço <strong>${R$(unit)}</strong> não cobre despesas+impostos. Preço mínimo: <strong>${R$(pMin)}</strong>. Vender assim é prejuízo garantido.`;
+    $('trava-txt').innerHTML=`🔒 Adição bloqueada — preço <strong>${R$(unit)}</strong> não cobre custo + imposto. Preço mínimo: <strong>${R$(pMin)}</strong>. Vender assim é prejuízo garantido.`;
     btnAdd.classList.add('bloqueado');btnAdd.textContent='🔒 BLOQUEADO — Abaixo do preço mínimo';
+  }else if(unit<pMinDesp){
+    alertEl.className='alerta warn on';const _aic5=$('alerta-ic');if(_aic5)_aic5.textContent='⚠️';
+    $('alerta-txt').innerHTML=`Cobre custo e imposto, mas <strong>não cobre as despesas do mês</strong> (${despPctAtual().toFixed(1)}% do faturamento). Para cobrir tudo: <strong>${R$(pMinDesp)}</strong>.`;
   }else if(lucroLiqPct<3){
     alertEl.className='alerta warn on';const _aic3=$('alerta-ic');if(_aic3)_aic3.textContent='⚠️';
     $('alerta-txt').innerHTML=`Margem apertada: <strong>${R$(lucroLiq)}</strong>/un (${lucroLiqPct.toFixed(1)}% líq.). Permitido, mas verifique se vale a pena.`;
@@ -2257,7 +2285,7 @@ function calcCustoTotal(){
 
 function calcPrecoMinTotal(){
   let t=0;
-  carrinho.forEach(ci=>{const p=db.prod.find(x=>x.id===ci.prodId);if(p)t+=precoMinimo(custoTotal(p))*ci.qty;});
+  carrinho.forEach(ci=>{const p=db.prod.find(x=>x.id===ci.prodId);if(p)t+=precoMinimoDesp(custoTotal(p))*ci.qty;});
   return Math.round(t*100)/100;
 }
 
@@ -2467,6 +2495,7 @@ const _bclrcart=$('btn-clear-cart');if(_bclrcart)_bclrcart.addEventListener('cli
   }else{
     clearTimeout(_clrTimer);
     carrinho=[];_clrStep=0;resetDesconto();
+    const _ic=$('inp-cliente');if(_ic)_ic.value='';
     this.classList.remove('conf');this.textContent='🗑️ LIMPAR ORÇAMENTO';
     renderCarrinho();toast('🗑️ Orçamento limpo!');
   }
@@ -2544,7 +2573,9 @@ const _bcopy=$('btn-copy');if(_bcopy)_bcopy.addEventListener('click',()=>{
   const _sep='━━━━━━━━━━━━━━';
 
   // Cabeçalho — sem linha antes do título
-  let msg='*ORÇAMENTO COMERCIAL*\n'+_sep+'\n';
+  const _cliente=(($('inp-cliente')||{value:''}).value||'').trim();
+  let msg='*ORÇAMENTO COMERCIAL*\n';
+  msg+='👤 *Cliente:* '+(_cliente||'a confirmar')+'\n'+_sep+'\n';
   let total=0;
 
   const tipoLabel={rev:'Revenda',con:'Consignado',int:'Intermediário',fin:'Final'};
@@ -2573,7 +2604,7 @@ const _bcopy=$('btn-copy');if(_bcopy)_bcopy.addEventListener('click',()=>{
   if(desc>0){const pctDesc=total>0?(desc/total*100):0;msg+=_sep+'\n🏷️ *Desconto:* −'+R$(desc)+' ('+pctDesc.toFixed(1)+'%)\n';total-=desc;}
   msg+=_sep+'\n💰 *TOTAL: '+R$(total)+'*';
   msg+='\n\n_📅 Emissão: '+_data+' · Válido por 30 dias_\n_Valores sujeitos a alteração sem aviso prévio._';
-  salvarHistorico(msg,total);
+  salvarHistorico(msg,total,_cliente);
   _enviarWA(msg);
 });
 
@@ -2606,8 +2637,8 @@ function atualizarAnalisePrecoForm(){
   if(!custo){box.style.display='none';return;}
   box.style.display='block';
   const imp=db.cfg.imp||6;
-  // Preço mínimo = custo*(1+imp/100) — break-even puro
-  const pMin=Math.ceil(custo*(1+imp/100)*100)/100;
+  // Preço mínimo = custo ÷ (1 − imposto) — cobre custo + imposto
+  const pMin=precoMinimo(custo);
   // Verificar se tem margem individual ativa
   const temMgProd=$('prod-mg-toggle')&&$('prod-mg-toggle').classList.contains('on');
   const tabelas=[
@@ -2919,7 +2950,7 @@ function exportarParaSheets(){
 
 const HIST_MAX=50; // guardar últimos 50 orçamentos
 
-function salvarHistorico(msg,total){
+function salvarHistorico(msg,total,cliente){
   try{
     let hist=[];
     try{const h=_lsGet(K_HIST);if(h)hist=JSON.parse(h);}catch(e){}
@@ -2932,6 +2963,7 @@ function salvarHistorico(msg,total){
       data:new Date().toLocaleDateString('pt-BR'),
       hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
       total,
+      cliente:cliente||'',
       itens,
       qtdItens:itens.length
     };
@@ -2961,7 +2993,7 @@ function renderHistorico(){
     div.innerHTML=
       '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
         '<div style="flex:1;min-width:0">'+
-          '<div style="font-weight:800;font-size:13px;color:var(--text)">'+h.data+' às '+h.hora+'</div>'+
+          '<div style="font-weight:800;font-size:13px;color:var(--text)">'+(h.cliente?esc(h.cliente)+' · ':'')+h.data+' às '+h.hora+'</div>'+
           '<div style="font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+resumoItens+'</div>'+
           '<div style="font-size:10px;color:var(--muted);margin-top:2px">'+h.qtdItens+' item'+(h.qtdItens>1?'s':'')+'</div>'+
         '</div>'+
@@ -2974,6 +3006,12 @@ function renderHistorico(){
 }
 
 function limparHistorico(){
+  const b=$('btn-limpar-hist');
+  if(b&&!b.classList.contains('conf')){
+    b.classList.add('conf');b.textContent='Confirmar?';
+    setTimeout(()=>{b.classList.remove('conf');b.textContent='Limpar';},3000);return;
+  }
+  if(b){b.classList.remove('conf');b.textContent='Limpar';}
   try{_lsSet(K_HIST,'[]');}catch(e){}
   renderHistorico();
   toastOk('✅ Histórico limpo');
